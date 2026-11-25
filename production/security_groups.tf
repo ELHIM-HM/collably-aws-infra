@@ -11,6 +11,8 @@ resource "aws_security_group" "collably-postgres" {
 }
 
 
+
+
 # Security group references keep PostgreSQL access tied to the tasks as their IPs change.
 resource "aws_vpc_security_group_egress_rule" "allow-app-outbound-to-postgres" {
   security_group_id            = aws_security_group.collably-api-tasks.id
@@ -18,6 +20,16 @@ resource "aws_vpc_security_group_egress_rule" "allow-app-outbound-to-postgres" {
   ip_protocol                  = "tcp"
   from_port                    = 5432
   to_port                      = 5432
+}
+
+# Private task ENIs reach ECR and CloudWatch Logs over HTTPS through Regional NAT.
+resource "aws_vpc_security_group_egress_rule" "allow-tasks-outbound" {
+  security_group_id = aws_security_group.collably-api-tasks.id
+  cidr_ipv4         = "0.0.0.0/0"
+  ip_protocol       = "tcp"
+  from_port         = 443
+  to_port           = 443
+
 }
 
 resource "aws_vpc_security_group_ingress_rule" "allow-inbound-to-postgres" {
