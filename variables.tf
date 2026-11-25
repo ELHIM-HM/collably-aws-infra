@@ -1,7 +1,4 @@
-
-
 variable "region" {
-  description = "The AWS region to deploy resources in"
+  description = "AWS Region for the Collably infrastructure."
   type        = string
 }
-
