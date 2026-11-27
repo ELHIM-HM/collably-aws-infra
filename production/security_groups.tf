@@ -10,6 +10,15 @@ resource "aws_security_group" "collably-postgres" {
   vpc_id      = aws_vpc.main.id
 }
 
+resource "aws_security_group" "lb_sg" {
+  name        = "collably-api-lb"
+  description = "Security group for Collably API load balancer"
+  vpc_id      = aws_vpc.main.id
+}
+
+
+
+
 
 
 
@@ -32,6 +41,16 @@ resource "aws_vpc_security_group_egress_rule" "allow-tasks-outbound" {
 
 }
 
+# The ALB uses TCP 8080 for forwarded requests and readiness checks.
+resource "aws_vpc_security_group_ingress_rule" "allow-inbound-to-tasks" {
+  security_group_id            = aws_security_group.collably-api-tasks.id
+  referenced_security_group_id = aws_security_group.lb_sg.id
+
+  ip_protocol = "tcp"
+  from_port   = 8080
+  to_port     = 8080
+}
+
 resource "aws_vpc_security_group_ingress_rule" "allow-inbound-to-postgres" {
   security_group_id            = aws_security_group.collably-postgres.id
   referenced_security_group_id = aws_security_group.collably-api-tasks.id
@@ -39,5 +58,19 @@ resource "aws_vpc_security_group_ingress_rule" "allow-inbound-to-postgres" {
   ip_protocol = "tcp"
   from_port   = 5432
   to_port     = 5432
+
+}
+
+
+
+
+
+resource "aws_vpc_security_group_egress_rule" "allow-lb-outbound-to-tasks" {
+  security_group_id            = aws_security_group.lb_sg.id
+  referenced_security_group_id = aws_security_group.collably-api-tasks.id
+
+  ip_protocol = "tcp"
+  from_port   = 8080
+  to_port     = 8080
 
 }

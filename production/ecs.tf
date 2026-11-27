@@ -1,9 +1,5 @@
 
 
-data "aws_ecr_repository" "ecr_repository" {
-  name = "collably/api"
-}
-
 
 
 resource "aws_ecs_cluster" "collably" {
@@ -51,7 +47,7 @@ resource "aws_ecs_task_definition" "collably-api" {
   container_definitions = jsonencode([
     {
       name      = "collably-api"
-      image     = "${data.aws_ecr_repository.ecr_repository.repository_url}:0.1.0"
+      image     = "${var.registry_url}:0.1.0"
       essential = true
 
       portMappings = [
@@ -79,6 +75,8 @@ resource "aws_ecs_task_definition" "collably-api" {
           name      = "SPRING_DATASOURCE_PASSWORD"
           valueFrom = "${data.aws_secretsmanager_secret.db-secret.arn}:password::"
         }
+
+
       ]
 
       logConfiguration = {
@@ -96,3 +94,28 @@ resource "aws_ecs_task_definition" "collably-api" {
 }
 
 
+# One private API task is enough to verify the load-balanced path in shared dev.
+resource "aws_ecs_service" "collably-api" {
+  name            = "collably-api"
+  cluster         = aws_ecs_cluster.collably.id
+  task_definition = aws_ecs_task_definition.collably-api.arn
+  desired_count   = 1
+  launch_type     = "FARGATE"
+
+  network_configuration {
+    subnets          = [aws_subnet.collably-private-app-a.id, aws_subnet.collably-private-app-b.id]
+    security_groups  = [aws_security_group.collably-api-tasks.id]
+    assign_public_ip = false
+  }
+
+  load_balancer {
+    target_group_arn = aws_lb_target_group.collably-api-tg.arn
+    container_name   = "collably-api"
+    container_port   = 8080
+  }
+
+  # The listener must associate the target group with the ALB before ECS creates the service.
+  depends_on = [
+    aws_lb_listener.collably-api-listener
+  ]
+}
