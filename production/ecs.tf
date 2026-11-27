@@ -1,3 +1,11 @@
+
+
+data "aws_ecr_repository" "ecr_repository" {
+  name = "collably/api"
+}
+
+
+
 resource "aws_ecs_cluster" "collably" {
   name = "collably-cluster"
 
@@ -23,3 +31,68 @@ resource "aws_cloudwatch_log_group" "api_log_group" {
   retention_in_days = 14
 
 }
+
+resource "aws_ecs_task_definition" "collably-api" {
+  family                   = "collably-api"
+  requires_compatibilities = ["FARGATE"]
+  network_mode             = "awsvpc"
+
+  runtime_platform {
+    operating_system_family = "LINUX"
+    cpu_architecture        = "X86_64"
+  }
+
+  cpu    = "512"
+  memory = "1024"
+
+  execution_role_arn = aws_iam_role.ecs_execution.arn
+  task_role_arn      = aws_iam_role.collably-api-task.arn
+
+  container_definitions = jsonencode([
+    {
+      name      = "collably-api"
+      image     = "${data.aws_ecr_repository.ecr_repository.repository_url}:0.1.0"
+      essential = true
+
+      portMappings = [
+        {
+          containerPort = 8080
+          protocol      = "tcp"
+        }
+      ]
+
+      # The RDS endpoint already includes the hostname and port.
+      environment = [
+        {
+          name  = "SPRING_DATASOURCE_URL"
+          value = "jdbc:postgresql://${aws_db_instance.collably-postgres.endpoint}/collably"
+        }
+      ]
+
+      # ECS injects individual JSON keys as Spring Boot datasource settings at startup.
+      secrets = [
+        {
+          name      = "SPRING_DATASOURCE_USERNAME"
+          valueFrom = "${data.aws_secretsmanager_secret.db-secret.arn}:username::"
+        },
+        {
+          name      = "SPRING_DATASOURCE_PASSWORD"
+          valueFrom = "${data.aws_secretsmanager_secret.db-secret.arn}:password::"
+        }
+      ]
+
+      logConfiguration = {
+        logDriver = "awslogs"
+        options = {
+          "awslogs-group"         = aws_cloudwatch_log_group.api_log_group.name
+          "awslogs-region"        = "eu-south-2"
+          "awslogs-stream-prefix" = "collably-api"
+        }
+      }
+
+    }
+  ])
+
+}
+
+
