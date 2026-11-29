@@ -1,3 +1,15 @@
+data "aws_security_group" "cloudfront-origin-sg" {
+  vpc_id = aws_vpc.main.id
+  filter {
+    name   = "group-name"
+    values = ["CloudFront-VPCOrigins-Service-SG"]
+  }
+
+  depends_on = [aws_vpc.main,aws_cloudfront_vpc_origin.collably-api-origin]
+
+}
+
+
 resource "aws_security_group" "collably-api-tasks" {
   name        = "collably-api-tasks"
   description = "Security group for Collably API tasks"
@@ -73,4 +85,13 @@ resource "aws_vpc_security_group_egress_rule" "allow-lb-outbound-to-tasks" {
   from_port   = 8080
   to_port     = 8080
 
+}
+
+resource "aws_vpc_security_group_ingress_rule" "allow-inbound-to-lb-from-cloudfront" {
+  security_group_id            = aws_security_group.lb_sg.id
+  referenced_security_group_id = data.aws_security_group.cloudfront-origin-sg.id
+
+  ip_protocol = "tcp"
+  from_port   = 80
+  to_port     = 80
 }
