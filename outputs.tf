@@ -3,3 +3,13 @@ output "ecr_repository_url" {
   value       = module.registry.ecr_repository_url
 }
 
+output "cloudfront_url" {
+  description = "Public HTTPS entry point for Collably"
+  value       = module.production.cloudfront_url
+}
+
+output "frontend_bucket_name" {
+  description = "S3 bucket storing the React production build"
+  value       = module.production.frontend_bucket_name
+}
+

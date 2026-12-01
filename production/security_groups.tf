@@ -5,7 +5,7 @@ data "aws_security_group" "cloudfront-origin-sg" {
     values = ["CloudFront-VPCOrigins-Service-SG"]
   }
 
-  depends_on = [aws_vpc.main,aws_cloudfront_vpc_origin.collably-api-origin]
+  depends_on = [aws_vpc.main,aws_internet_gateway.gw]
 
 }
 

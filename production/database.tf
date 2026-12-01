@@ -28,5 +28,6 @@ resource "aws_db_instance" "collably-postgres" {
   vpc_security_group_ids      = [aws_security_group.collably-postgres.id]
   # Disposable  teardown discards the database without a final snapshot.
   skip_final_snapshot = true
+
 }
 
